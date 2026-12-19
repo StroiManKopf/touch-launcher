@@ -1,0 +1,3 @@
+Version: 2026-12-19
+SHA-256: f5a8d5d4a9125a4aa68a8093083ea856c8687c374d8baf3f5f6c7858d7b6cf9f
+Groesse: 782128 Byte

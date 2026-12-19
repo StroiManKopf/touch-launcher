@@ -1,0 +1,72 @@
+{
+  "version": 2,
+  "sprache": "de",
+  "port": "auto",
+  "discord": {
+    "stumm": "ctrl+alt+shift+m",
+    "taub": "ctrl+alt+shift+d"
+  },
+  "helligkeit": {
+    "tag": 80,
+    "nacht": 15,
+    "nacht_von": "22:00",
+    "nacht_bis": "07:00",
+    "aus_wenn_gesperrt": true
+  },
+  "kacheln": [
+    {
+      "id": "explorer",
+      "name": "Explorer",
+      "art": "datei",
+      "ziel": "C:\\Windows\\explorer.exe",
+      "ausweich": "",
+      "icon": "auto",
+      "hintergrund_weg": false
+    },
+    {
+      "id": "rechner",
+      "name": "Rechner",
+      "art": "datei",
+      "ziel": "C:\\Windows\\System32\\calc.exe",
+      "ausweich": "",
+      "icon": "auto",
+      "hintergrund_weg": false
+    },
+    {
+      "id": "editor",
+      "name": "Editor",
+      "art": "datei",
+      "ziel": "C:\\Windows\\System32\\notepad.exe",
+      "ausweich": "",
+      "icon": "auto",
+      "hintergrund_weg": false
+    },
+    {
+      "id": "taskmgr",
+      "name": "Task-Mgr",
+      "art": "datei",
+      "ziel": "C:\\Windows\\System32\\taskmgr.exe",
+      "ausweich": "",
+      "icon": "auto",
+      "hintergrund_weg": false
+    },
+    {
+      "id": "einstellungen",
+      "name": "Einstell.",
+      "art": "adresse",
+      "ziel": "ms-settings:",
+      "ausweich": "",
+      "icon": "auto",
+      "hintergrund_weg": false
+    },
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "art": "adresse",
+      "ziel": "https://de.wikipedia.org",
+      "ausweich": "",
+      "icon": "auto",
+      "hintergrund_weg": false
+    }
+  ]
+}

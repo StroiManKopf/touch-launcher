@@ -1,0 +1,85 @@
+TOUCH-LAUNCHER - PC-App
+=======================
+Die ausfuehrliche Anleitung steht in der Datei README.md im Hauptordner.
+Reihenfolge: erst Installieren.cmd (PC-App), dann das Display aufspielen
+(Display-aufspielen.cmd, oder gleich am Ende von Installieren.cmd).
+
+Installieren und Display aufspielen (zwei Schritte)
+---------------------------------------------------
+1. Doppelklick auf  Installieren.cmd  (Schritt 1: PC-App)
+   - Fehlt Python 3.12, bietet das Fenster an, es zu installieren.
+     Danach Installieren.cmd ein zweites Mal starten.
+   - Die App landet in  C:\Users\<Name>\Touch-Launcher,
+     startet ab jetzt mit Windows und bekommt eine Verknuepfung
+     auf dem Desktop und im Startmenue.
+2. Am Ende fragt das Fenster "Display jetzt aufspielen". Display per
+   USB anstecken und J druecken (Schritt 2: Display-Programm).
+   Danach startet die PC-App, und das Display verbindet sich von selbst.
+
+Display spaeter noch einmal aufspielen (z. B. nach einem Update):
+Doppelklick auf  Display-aufspielen.cmd
+- Die PC-App muss dafuer geschlossen sein: Tray-Symbol unten rechts
+  (evtl. hinter dem kleinen Pfeil ^) > Beenden. Laeuft sie noch, bricht das Aufspielen mit einer Meldung ab
+  und schreibt nichts. Nach dem Aufspielen startet die App von selbst
+  wieder, wenn sie installiert ist (sonst Installieren.cmd ausfuehren).
+- Sind mehrere ESP32-Geraete angesteckt, fragt das Fenster nach der
+  Nummer des Displays. Ist keins zu finden, kommt eine Meldung (dann das
+  USB-Kabel pruefen; hilft das nicht: BOOT-Taste halten, Kabel anstecken).
+- Meldet sich ein einzelnes Geraet nicht als Touch-Launcher (ein neues
+  Display aus der Packung tut das noch nicht), fragt das Fenster nach.
+  Nur J schreibt etwas, alles andere bricht ab.
+- Die gespeicherten Kacheln auf dem Display bleiben erhalten.
+
+Auf einen neuen PC umziehen
+---------------------------
+Den ganzen Projektordner (nicht nur den Ordner pc) auf den neuen PC
+kopieren (z. B. per USB-Stick) und pc\Installieren.cmd doppelklicken, wie oben. Ein Display, das schon
+bespielt ist, muss nicht noch einmal aufgespielt werden: Sein Programm
+(Kacheln, Musik-Seite usw.) steckt fest im Display. Mit "N" ueberspringen.
+
+Deine Einstellungen
+-------------------
+config.json enthaelt deine Kacheln, Discord-Kuerzel und die Helligkeit.
+Bearbeitet wird sie im Fenster "Kacheln einrichten", nicht von Hand.
+Wenn auf dem neuen PC ein Programm woanders liegt, startet die Kachel
+nicht. Dann ueber das Tray-Symbol unten rechts "Kacheln einrichten"
+waehlen und den Ort der Kachel anpassen (oder die Kachel neu anlegen).
+
+Bedienung
+---------
+- Starten:   Desktop-Verknuepfung "Touch-Launcher" oder Startmenue.
+             Doppelt starten schadet nicht, es laeuft immer nur eine.
+- Beenden:   Tray-Symbol (blaues Kachel-Symbol unten rechts) > Beenden.
+- Probleme:  Tray-Symbol > Protokoll oeffnen.
+
+Kacheln einrichten
+------------------
+Tray-Symbol unten rechts > "Kacheln einrichten". Im Fenster siehst du
+zwei Reiter.
+
+Reiter "Kacheln" (bis zu 12 Kacheln):
+- Name: So steht die Kachel auf dem Display (Umlaute sind erlaubt).
+- Aktion: "Programm", "Adresse" (Webseite) oder "Datei oder Ordner".
+  Dazu den Ort eintragen oder ueber die Auswahlknoepfe im Fenster waehlen.
+  Eine Adresse beginnt mit https://, zum Beispiel https://www.youtube.com
+- Symbol: Normalerweise wird es automatisch geholt (aus dem Programm
+  oder von der Webseite). Alternativ ein eigenes Bild waehlen.
+  "Hintergrund entfernen" macht einen einfarbigen Rand durchsichtig.
+- Kacheln lassen sich hinzufuegen, loeschen und in der Reihenfolge
+  verschieben ("Hoch" / "Runter").
+
+Reiter "Allgemein":
+- Discord-Tastenkuerzel (Mikrofon stumm / Ton aus (taub)), zum Beispiel
+  Strg+Alt+Umschalt+M (erlaubt: Strg, Alt, Umschalt, Win, ein Buchstabe,
+  eine Ziffer oder F1 bis F24)
+- Helligkeit des Displays: Tag und Nacht (0 bis 100), dazu "Nacht von"
+  und "Nacht bis" (Uhrzeit, zum Beispiel 22:00)
+- "Display aus, wenn der PC gesperrt ist"
+- Sprache (Deutsch oder English)
+
+"Schliessen" fragt nach, wenn noch etwas nicht gespeichert ist
+(Ja = speichern und schliessen, Nein = verwerfen, Abbrechen = bleiben).
+
+"Speichern" schickt die Kacheln automatisch ans Display und speichert
+sie dort dauerhaft. Ist das Display gerade nicht angesteckt, geschieht
+das beim naechsten Verbinden. Danach muss nichts neu bespielt werden.

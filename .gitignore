@@ -1,0 +1,25 @@
+# Build-Ergebnisse und Protokolle
+firmware/build/
+firmware/compile.log
+*.log
+__pycache__/
+*.pyc
+
+# Sicherungen
+firmware/sicherung-vor-3d/
+sicherung-vor-kacheln/
+
+# Exportierte App-Symbole (fremde Markenlogos, nur lokal)
+werkzeuge/symbole/
+werkzeuge/symbole-uebersicht.png
+
+# Fremde Bibliothek: nur die eigene lv_conf.h verfolgen
+firmware/libraries/*
+!firmware/libraries/lvgl/
+firmware/libraries/lvgl/*
+!firmware/libraries/lvgl/src/
+firmware/libraries/lvgl/src/*
+!firmware/libraries/lvgl/src/lv_conf.h
+
+# Arbeitsordner der Bau-Werkzeuge
+.superpowers/

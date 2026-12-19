@@ -1,0 +1,14 @@
+# Zeilenenden: Windows-Skripte muessen mit CRLF ausgeliefert werden (cmd/PowerShell),
+# egal welcher Git-Client oder welche autocrlf-Einstellung benutzt wird.
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# Reine Textdateien bleiben LF.
+*.txt text eol=lf
+# Binaerdateien nie anfassen.
+*.bin binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.zip binary
+# Quelltexte (.py, .pyw, .c, .cpp, .h, .ino, .json) haben gemischte Zeilenenden und
+# bekommen bewusst keine Regel, damit nichts umgewandelt wird.
