@@ -33,9 +33,9 @@ if (-not (Test-Path (Join-Path $ziel 'config.json'))) {
 
 # Benötigte Pakete in den Unterordner lib (unabhängig von anderen Python-Installationen)
 'Lade benötigte Pakete (beim ersten Mal 1 bis 2 Minuten) ...'
+# Feste Versionen aus pakete.txt: so wurde getestet, ein neues Paket-Update ändert nichts.
 & py -3.12 -m pip install --disable-pip-version-check --quiet --upgrade --target (Join-Path $ziel 'lib') `
-    pyserial psutil pycaw comtypes pystray pillow esptool==5.3.1 `
-    winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation winrt-Windows.Foundation.Collections
+    -r (Join-Path $quelle 'pakete.txt')
 if ($LASTEXITCODE -ne 0) { throw 'pip konnte die Pakete nicht installieren.' }
 
 $pyw = (Get-Command pyw.exe -ErrorAction Stop).Source

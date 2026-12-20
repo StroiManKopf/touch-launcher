@@ -138,7 +138,7 @@ def _symbol_von_art(k: dict, ordner: Path):
     if art == "programm":
         parsing = "shell:AppsFolder\\" + ziel
     elif art == "datei":
-        parsing = ziel
+        parsing = kacheln_daten.ziel_bereinigen(art, ziel)  # ältere Kacheln: Pfad noch in Anführungszeichen
     elif art == "adresse" and kacheln_daten.adresse_schema(ziel) in ("http", "https"):
         return webseiten_symbol(ziel)
     else:

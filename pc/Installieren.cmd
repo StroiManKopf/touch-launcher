@@ -5,6 +5,9 @@ echo.
 echo  Touch-Launcher wird installiert ...
 echo.
 
+rem Aus einer nicht entpackten ZIP-Datei heraus fehlen die anderen Dateien.
+if not exist "%~dp0installieren.ps1" goto nicht_entpackt
+
 py -3.12 --version >nul 2>nul
 if errorlevel 1 goto keinpython
 
@@ -62,10 +65,27 @@ echo  Auf diesem PC fehlt Python 3.12, das die App braucht.
 echo.
 choice /c JN /m " Jetzt automatisch installieren (ueber winget)"
 if errorlevel 2 goto ende
+where winget >nul 2>nul
+if errorlevel 1 goto python_von_hand
+rem winget meldet Fehler als negative Zahl, die "if errorlevel 1" uebersieht.
 winget install -e --id Python.Python.3.12 --scope user
+if not "%errorlevel%"=="0" goto python_von_hand
 echo.
 echo  Python ist installiert. Bitte dieses Fenster schliessen
 echo  und Installieren.cmd noch einmal doppelklicken.
+goto ende
+
+:python_von_hand
+echo.
+echo  Python konnte nicht automatisch installiert werden.
+echo  Bitte Python 3.12 von https://www.python.org/downloads/ holen und
+echo  installieren, dann Installieren.cmd noch einmal doppelklicken.
+goto ende
+
+:nicht_entpackt
+echo  Bitte die ZIP-Datei zuerst entpacken: Rechtsklick auf die ZIP-Datei,
+echo  "Alle extrahieren", dann im entpackten Ordner pc\Installieren.cmd
+echo  doppelklicken.
 :ende
 echo.
 pause

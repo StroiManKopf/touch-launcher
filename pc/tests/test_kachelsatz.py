@@ -110,6 +110,12 @@ class StartAktionTest(unittest.TestCase):
         self.assertEqual(self.aktion(kachel(art="datei", ziel="C:\\a.txt")),
                          ("fehlt", "C:\\a.txt"))
 
+    def test_datei_in_anfuehrungszeichen_wird_gefunden(self):
+        # schon gespeicherte Kacheln aus "Als Pfad kopieren" sollen auch funktionieren
+        k = kachel(art="datei", ziel='"C:\\Mein Spiel\\a.exe"')
+        self.assertEqual(self.aktion(k, dateien=("C:\\Mein Spiel\\a.exe",)),
+                         ("startfile", "C:\\Mein Spiel\\a.exe"))
+
     def test_unbekannte_art(self):
         self.assertIsNone(self.aktion(kachel(art="quatsch")))
 

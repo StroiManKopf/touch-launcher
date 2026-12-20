@@ -31,7 +31,9 @@ import time
 from pathlib import Path
 
 ESPRESSIF_VID = 0x303A
-ESPTOOL_VERSION = "5.3.1"           # fest eingestellt: so wurde getestet
+ESPTOOL_VERSION = "5.3.1"           # fest eingestellt: so wurde getestet (wie in pakete.txt)
+PYSERIAL_VERSION = "3.5"            # ebenso
+PAKETE = Path(__file__).resolve().parent / "pakete.txt"
 CHIP = "esp32s3"
 KENNUNG = "HELLO touch-launcher"
 ANTWORT_SEKUNDEN = 2.0              # so lange wartet die Pruefung auf eine Antwort
@@ -106,7 +108,7 @@ def benoetigte_pakete(version_von=_version):
     """Pip-Angaben der Pakete, die in lib fehlen (esptool in der festen Version)."""
     fehlend = []
     if version_von("pyserial") is None:
-        fehlend.append("pyserial")
+        fehlend.append(f"pyserial=={PYSERIAL_VERSION}")
     if version_von("esptool") != ESPTOOL_VERSION:
         fehlend.append(f"esptool=={ESPTOOL_VERSION}")
     return fehlend
@@ -122,6 +124,8 @@ def pakete_sicherstellen(lib=LIB, ausgabe=print, pip=None):
     ausgabe("Lade das Aufspiel-Werkzeug (esptool), einmalig, braucht Internet ...")
     befehl = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
               "--quiet", "--upgrade", "--target", str(lib), *fehlend]
+    if PAKETE.is_file():  # auch die Pakete, die esptool mitbringt, in den getesteten Versionen
+        befehl += ["-c", str(PAKETE)]
     rueckgabe = (pip or subprocess.call)(befehl)
     if rueckgabe != 0:
         raise Abbruch("Das Aufspiel-Werkzeug konnte nicht geladen werden. "

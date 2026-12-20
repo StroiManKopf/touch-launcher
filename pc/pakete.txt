@@ -1,0 +1,38 @@
+# Pakete der PC-App in genau den Versionen, mit denen sie getestet wurde.
+# installieren.ps1 installiert sie nach %USERPROFILE%\Touch-Launcher\lib.
+# Feste Versionen: ein neues Paket-Update kann eine Neuinstallation nicht kaputt machen.
+
+# Von der App direkt benutzt
+pyserial==3.5
+psutil==7.2.2
+pycaw==20260927
+comtypes==1.5.0
+pystray==0.19.5
+pillow==13.0.0
+winrt-runtime==4.2.1
+winrt-Windows.Foundation==4!10.0.28000.3231
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231
+winrt-Windows.Media.Control==4!10.0.28000.3231
+winrt-Windows.Storage.Streams==4!10.0.28000.3231
+
+# Aufspielen aufs Display (gleiche Version wie ESPTOOL_VERSION in aufspielen.py)
+esptool==5.3.1
+
+# Was diese Pakete ihrerseits brauchen
+bitstring==5.0.0
+cffi==2.1.1
+click==8.5.1
+colorama==0.4.6
+cryptography==51.0.1
+intelhex==2.3.0
+markdown-it-py==4.4.0
+mdurl==0.1.2
+pycparser==3.12
+pygments==2.21.0
+pyyaml==6.0.5
+reedsolo==1.7.0
+rich==15.0.0
+rich-click==1.9.9
+six==1.17.0
+tibs==2.0.2
+typing-extensions==4.16.0

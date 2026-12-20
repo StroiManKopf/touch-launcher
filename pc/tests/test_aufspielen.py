@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -313,11 +314,61 @@ class PaketeTest(unittest.TestCase):
 
     def test_pyserial_fehlt(self):
         versionen = {"esptool": aufspielen.ESPTOOL_VERSION}
-        self.assertEqual(aufspielen.benoetigte_pakete(versionen.get), ["pyserial"])
+        self.assertEqual(aufspielen.benoetigte_pakete(versionen.get),
+                         [f"pyserial=={aufspielen.PYSERIAL_VERSION}"])
 
-    def test_installer_installiert_dieselbe_esptool_version(self):
-        text = (Path(__file__).resolve().parent.parent / "installieren.ps1").read_text(encoding="utf-8-sig")
-        self.assertIn(f"esptool=={aufspielen.ESPTOOL_VERSION}", text)
+
+PC = Path(__file__).resolve().parent.parent
+
+
+def pakete_zeilen():
+    zeilen = (PC / "pakete.txt").read_text(encoding="utf-8").splitlines()
+    return [z.strip() for z in zeilen if z.strip() and not z.strip().startswith("#")]
+
+
+class PaketeDateiTest(unittest.TestCase):
+    """pakete.txt legt jede Version fest: ein neues Paket-Update kann eine Installation nicht kaputt machen."""
+
+    def test_jedes_paket_hat_eine_feste_version(self):
+        for zeile in pakete_zeilen():
+            self.assertRegex(zeile, r"^[A-Za-z0-9._-]+==\S+$")
+
+    def test_aufspielen_und_installer_nutzen_dieselben_versionen(self):
+        zeilen = pakete_zeilen()
+        self.assertIn(f"esptool=={aufspielen.ESPTOOL_VERSION}", zeilen)
+        self.assertIn(f"pyserial=={aufspielen.PYSERIAL_VERSION}", zeilen)
+
+    def test_alle_pakete_der_app_sind_dabei(self):
+        namen = {z.split("==")[0].lower() for z in pakete_zeilen()}
+        for paket in ("pyserial", "psutil", "pycaw", "comtypes", "pystray", "pillow", "esptool",
+                      "winrt-runtime", "winrt-windows.media.control", "winrt-windows.storage.streams",
+                      "winrt-windows.foundation", "winrt-windows.foundation.collections"):
+            self.assertIn(paket, namen)
+
+    def test_nachladen_beim_aufspielen_haelt_sich_an_die_festen_versionen(self):
+        befehle = []
+        with tempfile.TemporaryDirectory() as lib:
+            with mock.patch.object(aufspielen, "benoetigte_pakete", return_value=["esptool==5.3.1"]):
+                aufspielen.pakete_sicherstellen(Path(lib), ausgabe=lambda *_: None,
+                                                pip=lambda befehl: befehle.append(befehl) or 0)
+            sys.path.remove(lib)
+        befehl = befehle[0]
+        self.assertIn("-c", befehl)
+        self.assertEqual(befehl[befehl.index("-c") + 1], str(PC / "pakete.txt"))
+
+    def test_installer_installiert_aus_der_pakete_datei(self):
+        text = (PC / "installieren.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn("pakete.txt", text)
+        self.assertNotIn("pyserial psutil", text)  # keine losen Paketnamen mehr
+
+
+class InstallierenCmdTest(unittest.TestCase):
+    def test_winget_fehler_wird_auch_bei_negativem_code_erkannt(self):
+        # winget meldet Fehler als negative Zahlen (z. B. -1978335212). "if errorlevel 1" heisst
+        # ">= 1" und uebersieht sie; dann stuende "Python ist installiert" da, obwohl es fehlt.
+        zeilen = (PC / "Installieren.cmd").read_text(encoding="ascii").splitlines()
+        winget = next(i for i, z in enumerate(zeilen) if z.startswith("winget install"))
+        self.assertIn('"%errorlevel%"=="0"', zeilen[winget + 1])
 
 
 if __name__ == "__main__":

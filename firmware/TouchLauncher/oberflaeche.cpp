@@ -105,7 +105,10 @@ static void ueberschrift(lv_obj_t *seite_obj, const char *t, lv_color_t farbe) {
 }
 
 // Knöpfe schicken beim Antippen eine Zeile an den PC; die Zeile steckt in user_data.
+// Ohne PC-Verbindung nur eine Meldung: sonst blieben die Zeilen im USB-Puffer liegen und
+// würden viel später ausgeführt, wenn die PC-App startet.
 static void sende_bei_klick(lv_event_t *e) {
+  if (!pc_da) { ui_meldung(tx(T_KEIN_PC), true); return; }
   const char *zeile = (const char *)lv_event_get_user_data(e);
   verbindung_senden(zeile);
 }
@@ -569,7 +572,10 @@ void ui_cover_daten(long versatz, const uint8_t *daten, size_t n) {
 }
 
 void ui_cover_fertig(long laenge) {
-  if (!cover_ok || laenge != (long)COVER_BYTES || cover_empfangen != COVER_BYTES) return;
+  if (!cover_ok || laenge != (long)COVER_BYTES || cover_empfangen != COVER_BYTES) {
+    ui_cover_keins();  // kaputt angekommen: Platzhalter statt des Covers vom vorigen Lied
+    return;
+  }
   cover_ok = false;
   cover_vorne = 1 - cover_vorne;
   lv_img_cache_invalidate_src(&cover_dsc[cover_vorne]);

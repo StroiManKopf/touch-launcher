@@ -41,14 +41,16 @@ def satz_zeilen(satz, crc):
 class KachelSender:
     """Schickt einen Kachelsatz Block für Block und wartet auf die Quittungen."""
 
-    def __init__(self, senden, antworten, warte_s=5.0):
+    def __init__(self, senden, antworten, warte_s=5.0, warte_speichern_s=20.0):
         self.senden = senden          # Funktion: eine Zeile (str) senden
         self.antworten = antworten    # queue.Queue mit Antwortzeilen (str)
         self.warte_s = warte_s
+        # Nach TILES END schreibt das Display den ganzen Satz (bis ca. 120 KB) in seinen Speicher
+        self.warte_speichern_s = warte_speichern_s
 
-    def _antwort(self, erwartet):
+    def _antwort(self, erwartet, warte_s):
         """Wartet auf die erwartete Zeile. Rückgabe: (True, Zeile) oder (False, Grund)."""
-        ende = time.monotonic() + self.warte_s
+        ende = time.monotonic() + warte_s
         while True:
             rest = ende - time.monotonic()
             if rest <= 0:
@@ -79,7 +81,8 @@ class KachelSender:
         for block, erwartung in zip(bloecke, erwartet):
             for zeile in block:
                 self.senden(zeile)
-            ok, antwort = self._antwort(erwartung)
+            ok, antwort = self._antwort(erwartung, self.warte_speichern_s if erwartung == "TILES OK"
+                                        else self.warte_s)
             if not ok:
                 return False, antwort
         if antwort.split()[-1].lower() != crc_text:

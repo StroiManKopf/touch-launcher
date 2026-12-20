@@ -516,6 +516,8 @@ class KachelFenster:
         e.ziele["adresse"] = self.v_adresse.get()
         e.ziele["datei"] = self.v_datei.get()
         k["ziel"] = e.ziele.get(art, "")
+        if art == "datei":  # "Als Pfad kopieren" liefert den Pfad in Anführungszeichen
+            k["ziel"] = kacheln_daten.ziel_bereinigen(art, k["ziel"])
         k["ausweich"] = self.v_ausweich.get()
         k["icon"] = self.v_icon.get()
         k["hintergrund_weg"] = bool(self.v_weg.get())

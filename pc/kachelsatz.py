@@ -77,5 +77,6 @@ def start_aktion(kachel, schema_registriert, datei_existiert):
             ziel = ausweich  # z. B. Spotify-Webplayer, solange die App fehlt
         return "startfile", ziel
     if art == "datei":
+        ziel = kacheln_daten.ziel_bereinigen(art, ziel)
         return ("startfile", ziel) if datei_existiert(ziel) else ("fehlt", ziel)
     return None

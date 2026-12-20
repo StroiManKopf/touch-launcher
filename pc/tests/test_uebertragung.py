@@ -109,6 +109,26 @@ class SenderTest(unittest.TestCase):
         self.assertEqual(sender.senden_satz(SATZ), (True, f"{crc:08x}"))
         thread.join(2)
 
+    def test_display_darf_zum_speichern_laenger_brauchen(self):
+        # Nach TILES END schreibt das Display bis zu 120 KB in seinen Speicher, bevor es TILES OK sagt.
+        antworten = queue.Queue()
+        display = FakeDisplay(antworten)
+        crc = uebertragung.satz_crc(SATZ)
+
+        def senden(zeile):
+            if zeile == "TILES END":
+                display.zeilen.append(zeile)
+                threading.Timer(0.3, antworten.put, args=(f"TILES OK {crc:08x}",)).start()
+            else:
+                display.senden(zeile)
+
+        sender = uebertragung.KachelSender(senden, antworten, warte_s=0.1, warte_speichern_s=1.0)
+        self.assertEqual(sender.senden_satz(SATZ), (True, f"{crc:08x}"))
+
+    def test_vorgabe_fuer_das_speichern_ist_grosszuegig(self):
+        sender = uebertragung.KachelSender(print, queue.Queue())
+        self.assertGreaterEqual(sender.warte_speichern_s, 15)
+
     def test_sender_zeitueberschreitung(self):
         gesendet = []
         sender = uebertragung.KachelSender(gesendet.append, queue.Queue(), warte_s=0.2)

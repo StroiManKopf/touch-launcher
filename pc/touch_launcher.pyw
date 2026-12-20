@@ -12,6 +12,7 @@ import ctypes
 import io
 import json
 import logging
+import logging.handlers
 import os
 import queue
 import subprocess
@@ -26,19 +27,29 @@ from pathlib import Path
 ORDNER = Path(__file__).resolve().parent
 sys.path.insert(0, str(ORDNER / "lib"))  # mitgelieferte Pakete
 
-import psutil  # noqa: E402
-import serial  # noqa: E402
-import serial.tools.list_ports  # noqa: E402
-import kachelsatz  # noqa: E402
-from kacheln_daten import config_speichern, config_uebernehmen  # noqa: E402
-from symbol_holen import roh_icon_holen  # noqa: E402
-from texte import display_text, kuerzel_anzeige, kuerzel_normalisieren, t  # noqa: E402
-from uebertragung import KachelSender, satz_crc  # noqa: E402
 
-logging.basicConfig(
-    filename=ORDNER / "touch_launcher.log", level=logging.INFO, encoding="utf-8",
-    format="%(asctime)s %(levelname)s %(message)s",
-)
+def meldung_zeigen(text: str) -> None:
+    """Fehlerfenster von Windows; die App läuft ohne Konsole, sonst sähe niemand den Fehler."""
+    ctypes.windll.user32.MessageBoxW(None, text, "Touch-Launcher", 0x10 | 0x40000)  # Fehler-Symbol, vorn
+
+
+try:
+    import psutil  # noqa: E402
+    import serial  # noqa: E402
+    import serial.tools.list_ports  # noqa: E402
+    from comtypes import COMError  # noqa: E402
+    import kachelsatz  # noqa: E402
+    from kacheln_daten import config_speichern, config_uebernehmen  # noqa: E402
+    from symbol_holen import roh_icon_holen  # noqa: E402
+    from texte import display_text, kuerzel_anzeige, kuerzel_normalisieren, t  # noqa: E402
+    from uebertragung import KachelSender, satz_crc  # noqa: E402
+except ImportError as fehlt:
+    if __name__ == "__main__":
+        meldung_zeigen(f"Ein Programmteil fehlt: {fehlt}\n\nBitte Installieren.cmd noch einmal ausführen.\n\n"
+                       "A program part is missing. Please run Installieren.cmd again.")
+        raise SystemExit(1)
+    raise
+
 log = logging.getLogger("launcher")
 
 KENNUNG = "HELLO touch-launcher"
@@ -46,8 +57,70 @@ ESPRESSIF_VID = 0x303A
 OHNE_FENSTER = 0x08000000  # CREATE_NO_WINDOW
 
 
-def config_laden() -> dict:
-    return json.loads((ORDNER / "config.json").read_text(encoding="utf-8"))
+def protokoll_einrichten(datei: Path) -> logging.Handler:
+    """Protokoll in touch_launcher.log, höchstens ca. 1 MB plus eine ältere Datei."""
+    handler = logging.handlers.RotatingFileHandler(datei, maxBytes=1_000_000, backupCount=1, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    wurzel = logging.getLogger()
+    wurzel.setLevel(logging.INFO)
+    wurzel.addHandler(handler)
+    threading.excepthook = _faden_fehler  # sonst verschwände ein Fehler in einem Faden spurlos (keine Konsole)
+    return handler
+
+
+def _faden_fehler(args) -> None:
+    if args.exc_type is SystemExit:
+        return
+    name = args.thread.name if args.thread is not None else "?"
+    log.error("Unerwarteter Fehler im Hintergrund (%s)", name,
+              exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+
+
+_letzte_fehler = {}  # wofür -> zuletzt protokollierter Fehlertext
+
+
+def sicher_ausfuehren(arbeit, wofuer: str) -> bool:
+    """Führt arbeit() aus. Ein Fehler beendet nicht den Hintergrund-Thread, sondern landet im Protokoll,
+    derselbe Fehler nur einmal, bis es wieder einmal geklappt hat."""
+    try:
+        arbeit()
+    except Exception as e:
+        text = f"{type(e).__name__}: {e}"
+        if _letzte_fehler.get(wofuer) != text:
+            _letzte_fehler[wofuer] = text
+            log.exception("Fehler bei %s", wofuer)
+        return False
+    _letzte_fehler.pop(wofuer, None)
+    return True
+
+
+def config_laden(ordner: Path = ORDNER) -> dict:
+    # utf-8-sig: liest die Datei auch, wenn ein Editor ein BOM an den Anfang gesetzt hat
+    return json.loads((ordner / "config.json").read_text(encoding="utf-8-sig"))
+
+
+def startfehler_text(fehler: BaseException, ordner: Path) -> str:
+    """Verständliche Meldung, wenn die App nicht starten kann (deutsch und englisch)."""
+    config = ordner / "config.json"
+    if isinstance(fehler, json.JSONDecodeError):
+        return (f"Die Einstellungsdatei ist beschädigt:\n{config}\n"
+                f"Zeile {fehler.lineno}, Spalte {fehler.colno}: {fehler.msg}\n\n"
+                "Bitte dort korrigieren (oft fehlt ein Komma oder es steht eins zu viel). Oder die Datei löschen "
+                "und Installieren.cmd noch einmal ausführen, dann gibt es wieder die Beispiel-Kacheln.\n\n"
+                f"The settings file is damaged (line {fehler.lineno}). Fix it, or delete it and run "
+                "Installieren.cmd again.")
+    if isinstance(fehler, UnicodeDecodeError):
+        return (f"Die Einstellungsdatei ist nicht als UTF-8 gespeichert:\n{config}\n\n"
+                "Bitte im Editor über „Speichern unter“ die Codierung „UTF-8“ wählen. Oder die Datei löschen "
+                "und Installieren.cmd noch einmal ausführen, dann gibt es wieder die Beispiel-Kacheln.\n\n"
+                "The settings file is not saved as UTF-8. Save it as UTF-8, or delete it and run "
+                "Installieren.cmd again.")
+    if isinstance(fehler, FileNotFoundError) and str(fehler.filename or "").endswith("config.json"):
+        return (f"Die Einstellungsdatei fehlt:\n{config}\n\nBitte Installieren.cmd noch einmal ausführen.\n\n"
+                "The settings file is missing. Please run Installieren.cmd again.")
+    return (f"Der Touch-Launcher konnte nicht starten:\n{type(fehler).__name__}: {fehler}\n\n"
+            f"Einzelheiten stehen im Protokoll:\n{ordner / 'touch_launcher.log'}\n\n"
+            "The Touch-Launcher could not start. Details are in the log file above.")
 
 
 def schema_registriert(schema: str) -> bool:
@@ -108,9 +181,14 @@ def pc_gesperrt() -> bool:
         user32.CloseDesktop(h)
 
 
-def uhrzeit_minuten(text: str) -> int:
-    stunde, _, minute = text.partition(":")
-    return int(stunde) * 60 + int(minute or 0)
+def uhrzeit_minuten(text: str, vorgabe: int) -> int:
+    """'22:00' -> 1320. Eine ungültige Angabe (z. B. von Hand '22.00' eingetragen) ergibt die Vorgabe."""
+    try:
+        stunde, _, minute = str(text).partition(":")
+        wert = int(stunde) * 60 + int(minute or 0)
+    except ValueError:
+        return vorgabe
+    return wert if 0 <= wert < 24 * 60 else vorgabe
 
 
 def helligkeit_waehlen(cfg: dict, jetzt: time.struct_time, gesperrt: bool) -> int:
@@ -119,7 +197,8 @@ def helligkeit_waehlen(cfg: dict, jetzt: time.struct_time, gesperrt: bool) -> in
     if gesperrt and h.get("aus_wenn_gesperrt", True):
         return 0
     minute = jetzt.tm_hour * 60 + jetzt.tm_min
-    von, bis = uhrzeit_minuten(h.get("nacht_von", "22:00")), uhrzeit_minuten(h.get("nacht_bis", "07:00"))
+    von = uhrzeit_minuten(h.get("nacht_von", "22:00"), 22 * 60)
+    bis = uhrzeit_minuten(h.get("nacht_bis", "07:00"), 7 * 60)
     nacht = von <= minute < bis if von <= bis else (minute >= von or minute < bis)  # über Mitternacht
     return int(h.get("nacht", 15) if nacht else h.get("tag", 80))
 
@@ -135,7 +214,10 @@ class Audio:
     def _mikro(self):
         from comtypes import CLSCTX_ALL
         from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
-        geraet = AudioUtilities.GetMicrophone()
+        try:
+            geraet = AudioUtilities.GetMicrophone()
+        except COMError:  # kein Aufnahmegerät: Windows meldet "nicht gefunden" als Fehler
+            return None
         if geraet is None:
             return None
         schnittstelle = geraet.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
@@ -155,8 +237,13 @@ class Audio:
         return not stumm
 
     def lautstaerke(self):
+        """Lautstärke 0..100, None = kein Wiedergabegerät."""
         from pycaw.pycaw import AudioUtilities
-        return round(AudioUtilities.GetSpeakers().EndpointVolume.GetMasterVolumeLevelScalar() * 100)
+        try:
+            lautsprecher = AudioUtilities.GetSpeakers()
+        except COMError:
+            return None
+        return round(lautsprecher.EndpointVolume.GetMasterVolumeLevelScalar() * 100)
 
 
 # --------------------------------------------------------------------------- PC-Werte
@@ -414,8 +501,8 @@ class Musik:
 
 # --------------------------------------------------------------------------- Verbindung
 class Launcher:
-    def __init__(self):
-        cfg, geaendert = config_uebernehmen(config_laden(), ORDNER)
+    def __init__(self, gelesen: dict):
+        cfg, geaendert = config_uebernehmen(gelesen, ORDNER)
         self.cfg = cfg
         if geaendert:  # alte Einstellungen ins neue Format gebracht: gleich sichern
             try:
@@ -439,6 +526,9 @@ class Launcher:
         self.schreibsperre = threading.Lock()
         self.musik = Musik(self)
         self.hell_gesendet = None
+        self._mikro_fehler = None           # zuletzt protokollierter Fehler der Mikrofon-Abfrage
+        self._lese_puffer = b""
+        self._letzte_minute = ""
 
     @property
     def sprache(self) -> str:
@@ -489,49 +579,67 @@ class Launcher:
             except serial.SerialException as e:
                 log.info("%s nicht offen: %s", name, e)
                 continue
-            # Das Board startet beim Öffnen evtl. neu; ein paar Mal nachfragen.
-            ende = time.time() + 6
-            puffer = b""
-            while time.time() < ende:
-                p.write(b"HELLO?\n")
-                stopp = time.time() + 1
-                while time.time() < stopp:
-                    puffer += p.read(256)
-                    start = puffer.find(KENNUNG.encode())
-                    if start >= 0 and b"\n" in puffer[start:]:  # ganze Zeile, damit die Version dabei ist
-                        self.display_version = kachelsatz.display_version(puffer[start:])
-                        self.port = p
-                        self._status = ("status_verbunden", {"port": name})
-                        log.info("Display gefunden an %s (Version %s)", name, self.display_version)
-                        return True
-            p.close()
+            try:
+                if self._handschlag(p, name):
+                    return True
+            except (serial.SerialException, OSError) as e:  # z. B. Stecker gezogen, PC wacht auf
+                log.info("%s: Verbindung beim Nachfragen verloren: %s", name, e)
+            try:
+                p.close()
+            except Exception:
+                pass
+        return False
+
+    def _handschlag(self, p, name) -> bool:
+        """Fragt 'HELLO?' und wartet auf die Kennung. Das Board startet beim Öffnen evtl. neu,
+        darum ein paar Mal nachfragen."""
+        p.reset_input_buffer()  # alte, liegengebliebene Zeilen des Displays nicht ausführen
+        ende = time.time() + 6
+        puffer = b""
+        while time.time() < ende:
+            p.write(b"HELLO?\n")
+            stopp = time.time() + 1
+            while time.time() < stopp:
+                puffer += p.read(256)
+                start = puffer.find(KENNUNG.encode())
+                if start >= 0 and b"\n" in puffer[start:]:  # ganze Zeile, damit die Version dabei ist
+                    self.display_version = kachelsatz.display_version(puffer[start:])
+                    self.port = p
+                    self._status = ("status_verbunden", {"port": name})
+                    log.info("Display gefunden an %s (Version %s)", name, self.display_version)
+                    return True
         return False
 
     def lesen_schleife(self):
-        puffer = b""
         while self.laeuft:
-            if self.port is None:
-                if not self._verbinden():
-                    self._status = ("status_suche", {})
-                    time.sleep(3)
-                    continue
-                self.befehle.put(("SYNC", ""))
-            try:
-                daten = self.port.read(256)
-            except (serial.SerialException, AttributeError, TypeError):
+            if not sicher_ausfuehren(self._lesen_runde, "Lesen vom Display"):
                 self._trennen()
+                time.sleep(1)
+
+    def _lesen_runde(self):
+        if self.port is None:
+            if not self._verbinden():
+                self._status = ("status_suche", {})
+                time.sleep(3)
+                return
+            self._lese_puffer = b""  # halbe Zeile einer früheren Verbindung verwerfen
+            self.befehle.put(("SYNC", ""))
+        try:
+            daten = self.port.read(256)
+        except (serial.SerialException, AttributeError, TypeError):
+            self._trennen()
+            return
+        self._lese_puffer += daten
+        while b"\n" in self._lese_puffer:
+            zeile, self._lese_puffer = self._lese_puffer.split(b"\n", 1)
+            zeile = zeile.decode("utf-8", errors="replace").strip()
+            if not zeile:
                 continue
-            puffer += daten
-            while b"\n" in puffer:
-                zeile, puffer = puffer.split(b"\n", 1)
-                zeile = zeile.decode("utf-8", errors="replace").strip()
-                if not zeile:
-                    continue
-                if zeile.startswith("TILES") or zeile.startswith("TILE "):
-                    self.antworten.put(zeile)  # Quittungen der Kachel-Übertragung
-                else:
-                    befehl, _, rest = zeile.partition(" ")
-                    self.befehle.put((befehl, rest))
+            if zeile.startswith("TILES") or zeile.startswith("TILE "):
+                self.antworten.put(zeile)  # Quittungen der Kachel-Übertragung
+            else:
+                befehl, _, rest = zeile.partition(" ")
+                self.befehle.put((befehl, rest))
 
     # --- Befehle ausführen (eigener Thread wegen COM/Audio)
     def befehl_schleife(self):
@@ -554,7 +662,9 @@ class Launcher:
             tasten(rest)
             if rest in ("volup", "voldown"):
                 time.sleep(0.05)
-                self.senden(f"VOL {audio.lautstaerke()}")
+                lautstaerke = audio.lautstaerke()
+                if lautstaerke is not None:
+                    self.senden(f"VOL {lautstaerke}")
         elif befehl == "MIC":
             an = audio.mikro_umschalten()
             self.senden("MIC -1" if an is None else f"MIC {int(an)}")
@@ -577,8 +687,7 @@ class Launcher:
                 version = kachelsatz.display_version(f"HELLO {rest}")
                 if version is not None:
                     self.display_version = version
-            an = audio.mikro_an()
-            self.senden("MIC -1" if an is None else f"MIC {int(an)}")
+            self._mikro_melden(audio)
             if befehl != "MICCHECK":
                 self.senden(time.strftime("TIME %H:%M"))
                 self.senden(f"DISCORD {self.discord_stumm} {self.discord_taub}")
@@ -586,24 +695,41 @@ class Launcher:
                 self.musik.neu_senden()
                 self._display_einrichten()
 
+    def _mikro_melden(self, audio):
+        """Mikrofon-Zustand ans Display. Scheitert die Abfrage, zeigt es 'kein Mikrofon'; derselbe
+        Fehler kommt nur einmal ins Protokoll (die Abfrage läuft alle 2 Sekunden)."""
+        try:
+            an = audio.mikro_an()
+            self._mikro_fehler = None
+        except Exception as e:
+            an = None
+            text = f"{type(e).__name__}: {e}"
+            if text != self._mikro_fehler:
+                self._mikro_fehler = text
+                log.warning("Mikrofon nicht abfragbar: %s", text, exc_info=True)
+        self.senden("MIC -1" if an is None else f"MIC {int(an)}")
+
     def _starten(self, kachel_id):
-        kachel = next((k for k in self.cfg["kacheln"] if k["id"] == kachel_id), None)
+        kachel = next((k for k in self.cfg.get("kacheln", []) if k.get("id") == kachel_id), None)
         if kachel is None:
             self.senden("ERR " + t(self.sprache, "err_unbekannt", name=display_text(kachel_id, 40)))
             return
-        name = display_text(kachel["name"], 24)
+        name = display_text(kachel.get("name", kachel_id), 24)
         aktion = kachelsatz.start_aktion(kachel, schema_registriert, os.path.exists)
         if aktion is None:
             self.senden("ERR " + t(self.sprache, "err_unbekannt", name=display_text(kachel_id, 40)))
             return
         art, ziel = aktion
         if art == "fehlt":
-            log.warning("Datei nicht gefunden: %s (%s)", ziel, kachel["name"])
+            log.warning("Datei nicht gefunden: %s (%s)", ziel, name)
             self.senden("ERR " + t(self.sprache, "nicht_gefunden", name=name))
             return
-        log.info("Starte %s (%s)", kachel["name"], ziel)
+        log.info("Starte %s (%s)", name, ziel)
         if art == "explorer":
             subprocess.Popen(["explorer.exe", ziel], creationflags=OHNE_FENSTER)
+        elif kachel.get("art") == "datei":
+            # im eigenen Ordner starten: manche Programme suchen ihre Dateien neben sich
+            os.startfile(ziel, cwd=os.path.dirname(ziel) or None)
         else:
             os.startfile(ziel)
         self.senden("MSG " + t(self.sprache, "starte", name=name))
@@ -735,22 +861,34 @@ class Launcher:
     # --- regelmäßige Werte
     def werte_schleife(self):
         gpu = Grafikkarte()
-        letzte_minute = ""
         psutil.cpu_percent(None)
         while self.laeuft:
             if self.port is not None:
-                hell = helligkeit_waehlen(self.cfg, time.localtime(), pc_gesperrt())
-                if hell != self.hell_gesendet:
-                    self.senden(f"BRI {hell}")
-                    self.hell_gesendet = hell
-                minute = time.strftime("%H:%M")
-                if minute != letzte_minute or int(time.time()) % 30 == 0:
-                    self.senden(f"TIME {minute}")
-                    letzte_minute = minute
-                last, temp, vram = gpu.werte()
-                self.senden(f"PC {round(psutil.cpu_percent(None))} {round(psutil.virtual_memory().percent)} "
-                            f"{last} {temp} {vram} {cpu_temperatur_hwinfo()}")
+                self._werte_runde(gpu)
             time.sleep(2)
+
+    def _werte_runde(self, gpu):
+        # Einzeln abgesichert: z. B. eine von Hand falsch eingetragene Helligkeit hält die Uhr nicht an.
+        sicher_ausfuehren(self._helligkeit_senden, "Helligkeit")
+        sicher_ausfuehren(self._uhrzeit_senden, "Uhrzeit")
+        sicher_ausfuehren(lambda: self._pc_werte_senden(gpu), "PC-Werte")
+
+    def _helligkeit_senden(self):
+        hell = helligkeit_waehlen(self.cfg, time.localtime(), pc_gesperrt())
+        if hell != self.hell_gesendet:
+            self.senden(f"BRI {hell}")
+            self.hell_gesendet = hell
+
+    def _uhrzeit_senden(self):
+        minute = time.strftime("%H:%M")
+        if minute != self._letzte_minute or int(time.time()) % 30 == 0:
+            self.senden(f"TIME {minute}")
+            self._letzte_minute = minute
+
+    def _pc_werte_senden(self, gpu):
+        last, temp, vram = gpu.werte()
+        self.senden(f"PC {round(psutil.cpu_percent(None))} {round(psutil.virtual_memory().percent)} "
+                    f"{last} {temp} {vram} {cpu_temperatur_hwinfo()}")
 
 
 # --------------------------------------------------------------------------- Infobereich
@@ -772,8 +910,17 @@ def nur_einmal_starten():
 
 
 def main():
-    nur_einmal_starten()
-    app = Launcher()
+    protokoll_einrichten(ORDNER / "touch_launcher.log")
+    try:
+        nur_einmal_starten()
+        laufen()
+    except Exception as e:  # ohne Konsole sähe sonst niemand, warum die App nicht da ist
+        log.exception("Touch-Launcher beendet sich wegen eines Fehlers")
+        meldung_zeigen(startfehler_text(e, ORDNER))
+
+
+def laufen():
+    app = Launcher(config_laden())
     log.info("Gestartet")
     for ziel in (app.lesen_schleife, app.befehl_schleife, app.werte_schleife):
         threading.Thread(target=ziel, daemon=True).start()

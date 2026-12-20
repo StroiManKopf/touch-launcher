@@ -6,6 +6,7 @@
 #include "kachelspeicher.h"
 #include "oberflaeche.h"
 
+static const char *const HALLO = "HELLO touch-launcher 2";  // Kennung und Version für den PC
 static const uint32_t STILLE_MS = 15000;   // so lange ohne Nachricht gilt der PC als weg
 static const uint32_t AUS_MS = 120000;     // PC so lange weg (aus oder Standby): Bild ganz aus
 static const uint32_t WACH_MS = 30000;     // so lange bleibt das Bild nach einer Berührung an
@@ -62,13 +63,16 @@ static void verarbeiten(char *z) {
   if (!verbunden) {
     verbunden = true;
     ui_verbunden(true);
+    // Nach einer Funkstille (z. B. PC im Standby) hat das Display Musik, Cover usw. geleert, der PC
+    // weiß das aber nicht. Ein HELLO lässt ihn alles neu schicken. Auf "HELLO?" antwortet es unten ohnehin.
+    if (strcmp(z, "HELLO?") != 0) verbindung_senden(HALLO);
   }
 
   char *rest = strchr(z, ' ');
   if (rest) *rest++ = '\0'; else rest = (char *)"";
 
   if (!strcmp(z, "HELLO?")) {
-    verbindung_senden("HELLO touch-launcher 2");
+    verbindung_senden(HALLO);
   } else if (!strcmp(z, "TIME")) {
     ui_uhr(rest);
   } else if (!strcmp(z, "MIC")) {
@@ -140,7 +144,7 @@ void verbindung_starten() {
   Serial.setRxBufferSize(16384);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);      // nicht hängen bleiben, wenn am PC niemand mitliest
-  verbindung_senden("HELLO touch-launcher 2");
+  verbindung_senden(HALLO);
 }
 
 void verbindung_schleife() {

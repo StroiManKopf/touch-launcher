@@ -184,6 +184,21 @@ class FensterTest(unittest.TestCase):
         self.assertEqual(self.app.cfg, vorher)  # app.cfg nicht angefasst
         self.assertTrue((self.ordner / "icons" / "steam-spiele.png").is_file())
 
+    def test_datei_pfad_in_anfuehrungszeichen_wird_ohne_gespeichert(self):
+        programm = self.ordner / "Mein Spiel" / "spiel.exe"
+        programm.parent.mkdir()
+        programm.write_bytes(b"")
+        self.f.hinzufuegen()
+        self.f.v_name.set("Spiel")
+        self.f.cb_art.current(2)  # Datei
+        self.f.cb_art.event_generate("<<ComboboxSelected>>")
+        self.f.v_datei.set(f'"{programm}"')  # so liefert "Als Pfad kopieren" in Windows 11
+        self.warte(lambda: self.f.offen == 0 and self.geholt)
+        self.assertTrue(self.f.speichern(), self.f.v_meldung.get())
+        gespeichert = json.loads((self.ordner / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(gespeichert["kacheln"][1]["ziel"], str(programm))
+        self.assertEqual(self.geholt[-1][1], str(programm))  # Symbol aus der richtigen Datei geholt
+
     def test_unveraenderte_kachel_wird_nicht_neu_geholt(self):
         self.root.update()
         self.f.verarbeiten()

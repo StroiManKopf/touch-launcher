@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -61,6 +62,17 @@ class SymbolHolenTest(unittest.TestCase):
             k = {"id": "eigen", "art": "adresse", "ziel": "https://gibtsnicht.invalid", "icon": "bild"}
             self.assertEqual(symbol_holen.roh_icon_holen(k, Path(t)), datei)
             self.assertEqual(datei.read_bytes(), vorher)
+
+
+class DateiPfadTest(unittest.TestCase):
+    def test_pfad_in_anfuehrungszeichen_bekommt_sein_symbol(self):
+        # Kacheln, die vor der Korrektur mit Anführungszeichen gespeichert wurden
+        with tempfile.TemporaryDirectory() as ordner, \
+                mock.patch.object(symbol_holen, "shell_symbol", return_value=False) as shell:
+            (Path(ordner) / "icons").mkdir()
+            symbol_holen._symbol_von_art({"id": "spiel", "art": "datei", "ziel": '"C:\\Spiele\\spiel.exe"'},
+                                         Path(ordner))
+        self.assertEqual(shell.call_args[0][0], "C:\\Spiele\\spiel.exe")
 
 
 if __name__ == "__main__":

@@ -33,6 +33,14 @@ def adresse_schema(ziel: str):
     return None
 
 
+def ziel_bereinigen(art: str, ziel: str) -> str:
+    """Leerzeichen weg; bei Dateien auch Anführungszeichen außen herum ("Als Pfad kopieren" in Windows 11)."""
+    ziel = (ziel or "").strip()
+    if art == "datei" and len(ziel) >= 2 and ziel[0] == ziel[-1] == '"':
+        ziel = ziel[1:-1].strip()
+    return ziel
+
+
 def neue_kennung(name: str, vorhandene: set) -> str:
     """Kennung aus dem Namen: nur [a-z0-9-], höchstens 16 Zeichen, nicht in `vorhandene`."""
     text = name.lower().translate(_UMLAUTE)
@@ -120,6 +128,8 @@ def config_speichern(cfg: dict, datei: Path) -> None:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=2)
             f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())  # wirklich auf der Platte, bevor die alte Datei ersetzt wird
         os.replace(tmp, datei)
     except BaseException:
         tmp.unlink(missing_ok=True)

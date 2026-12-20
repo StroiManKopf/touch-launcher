@@ -1,9 +1,11 @@
 """Tests für pc/kacheln_daten.py (Datenmodell, Übernahme der alten config.json, Prüfung)."""
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -169,6 +171,20 @@ class PruefenTest(unittest.TestCase):
         self.assertTrue(kd.satz_pruefen([gueltig(), gueltig(id="b", ziel="")], "de"))
 
 
+class ZielBereinigenTest(unittest.TestCase):
+    def test_datei_pfad_ohne_anfuehrungszeichen(self):
+        # Windows 11 "Als Pfad kopieren" setzt den Pfad in Anführungszeichen
+        self.assertEqual(kd.ziel_bereinigen("datei", ' "C:\\Spiele\\Mein Spiel\\spiel.exe" '),
+                         "C:\\Spiele\\Mein Spiel\\spiel.exe")
+
+    def test_andere_arten_nur_leerzeichen(self):
+        self.assertEqual(kd.ziel_bereinigen("adresse", " https://example.com "), "https://example.com")
+        self.assertEqual(kd.ziel_bereinigen("programm", ' "App" '), '"App"')
+
+    def test_einzelnes_anfuehrungszeichen_bleibt(self):
+        self.assertEqual(kd.ziel_bereinigen("datei", '"C:\\x.exe'), '"C:\\x.exe')
+
+
 class SpeichernTest(unittest.TestCase):
     def test_speichern(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -185,6 +201,24 @@ class SpeichernTest(unittest.TestCase):
             with self.assertRaises(TypeError):
                 kd.config_speichern({"x": object()}, datei)
             self.assertEqual(json.loads(datei.read_text(encoding="utf-8")), {"alt": 1})
+
+    def test_speichern_schreibt_auf_die_platte_bevor_ersetzt_wird(self):
+        # Ohne fsync kann nach einem Stromausfall eine leere config.json übrig bleiben.
+        reihenfolge = []
+        echt_fsync, echt_replace = os.fsync, os.replace
+
+        def fsync(fd):
+            reihenfolge.append("fsync")
+            echt_fsync(fd)
+
+        def replace(a, b):
+            reihenfolge.append("replace")
+            echt_replace(a, b)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch("os.fsync", side_effect=fsync), mock.patch("os.replace", side_effect=replace):
+                kd.config_speichern({"version": 2}, Path(tmp) / "config.json")
+        self.assertEqual(reihenfolge, ["fsync", "replace"])
 
     def test_adresse_ohne_https_nennt_beispiel(self):
         for sprache in ("de", "en"):

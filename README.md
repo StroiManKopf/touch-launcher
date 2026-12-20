@@ -13,6 +13,9 @@ Das Projekt besteht aus zwei Teilen:
 - dem **Display-Programm** (läuft auf dem Display), und
 - der **PC-App** (läuft unten rechts in der Taskleiste, evtl. hinter dem kleinen Pfeil ^, und verbindet sich per USB-Kabel mit dem Display).
 
+**Neu: Update vom 20.12.2026** (Fehlerbehebungen). Was sich geändert hat und
+wie du aktualisierst: [`CHANGELOG.md`](CHANGELOG.md).
+
 *English summary: see the end of this file.*
 
 ## Was du brauchst
@@ -63,6 +66,8 @@ Bekannte Einschränkungen:
 
 - Die Kachel „Einstell.“ zeigt ein Globus-Symbol.
 - Symbole von Webadressen brauchen beim ersten Start Internet.
+- Reagiert das Display nach dem Einstecken nicht auf Berührung, das USB-Kabel
+  kurz ab- und wieder anstecken (der Touch-Chip wird nur beim Start erkannt).
 
 ## Selbst bauen (für Fortgeschrittene)
 
@@ -108,6 +113,9 @@ Touch-Launcher turns a Waveshare ESP32-S3-Touch-LCD-2.8 (V1 with CST328 or
 V2 with CST3530; V2 tested) into a desk touch panel that starts programs, web
 pages and folders on a Windows PC, with a music page and Discord mute keys.
 Printable snap-fit case with kickstand: https://www.printables.com/model/1965983
+
+**New: update of 2026-12-20** (bug fixes). What changed and how to update:
+[`CHANGELOG.md`](CHANGELOG.md).
 
 Install: on GitHub choose **Code → Download ZIP**, unpack it, open the `pc`
 folder, double-click `Installieren.cmd` (needs Python 3.12; offers to install
