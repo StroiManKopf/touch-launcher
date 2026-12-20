@@ -5,6 +5,9 @@ Windows-PC startet: eine Kachel antippen, und das Programm, die Webseite oder
 der Ordner öffnet sich. Dazu gibt es eine Musik-Seite (Titel, Lautstärke,
 Vor/Zurück/Pause) und Tasten für Discord (Mikrofon stumm, Ton aus).
 
+Passendes Gehäuse mit ausklappbarem Aufsteller zum 3D-Drucken:
+https://www.printables.com/model/1965983
+
 Das Projekt besteht aus zwei Teilen:
 
 - dem **Display-Programm** (läuft auf dem Display), und
@@ -104,6 +107,7 @@ keinem Zusammenhang mit Waveshare oder anderen genannten Firmen und Diensten.
 Touch-Launcher turns a Waveshare ESP32-S3-Touch-LCD-2.8 (V1 with CST328 or
 V2 with CST3530; V2 tested) into a desk touch panel that starts programs, web
 pages and folders on a Windows PC, with a music page and Discord mute keys.
+Printable snap-fit case with kickstand: https://www.printables.com/model/1965983
 
 Install: on GitHub choose **Code → Download ZIP**, unpack it, open the `pc`
 folder, double-click `Installieren.cmd` (needs Python 3.12; offers to install
