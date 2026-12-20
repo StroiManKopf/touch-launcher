@@ -18,7 +18,9 @@ Das Projekt besteht aus zwei Teilen:
   Unterstützt sind Version V1 (Touch-Chip CST328) und V2 (CST3530). Getestet wurde mit V2.
 - ein USB-C-Datenkabel (kein reines Ladekabel)
 - einen Windows-PC (Windows 10 oder 11) mit Internet für die Installation
-- Gehäuse zum 3D-Drucken (freiwillig): Gehäuse auf Printables (Link folgt)
+- Gehäuse zum 3D-Drucken (freiwillig): https://www.printables.com/model/1965983
+  Steckgehäuse mit ausklappbarem Aufsteller. Dazu passt ein gerades USB-C-Kabel oder ein
+  Winkelstecker, der nach oben zeigt.
 
 ## Installation in 3 Schritten
 
